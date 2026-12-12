@@ -3,6 +3,6 @@
       "target": {
         "namespace": "android_app",
         "package_name": "io.github.ashrafsaad86.twa",
-        "sha256_cert_fingerprints": ["9C:38:E1:B3:5F:23:31:74:86:13:45:08:BD:E1:33:DB:AE:75:AD:E5:0A:7F:20:AC:E4:AB:5B:70:63:DD:E3:23"]
+        "sha256_cert_fingerprints": ["43:E5:81:0A:59:10:6B:7C:2B:93:B9:67:6D:B7:6A:5E:9C:E7:9C:B7:E0:DE:31:58:1B:3F:BC:13:AD:A5:E5:40"]
       }
     }]
