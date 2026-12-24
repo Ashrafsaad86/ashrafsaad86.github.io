@@ -2523,7 +2523,7 @@ function printNow(){
     fitPrintNow(cls);
     setTimeout(()=>{ document.body.classList.remove(cls); document.getElementById('printRoot').innerHTML=''; }, 120000);
   }
-  if(cls&&html){ makePdf(cls); return; }
+  if(cls&&html){ makePdf(cls, html); return; }
   window.print();
 }
 document.addEventListener('click',e=>{ if(e.target.closest('[data-prnow]')) printNow(); });
@@ -2739,21 +2739,24 @@ function fitPrintNow(cls){
   });
 }
 
-async function makePdf(cls){
-  const root=document.getElementById('printRoot');
+async function makePdf(cls, html){
   const note=document.createElement('div');
   note.textContent='جاري تجهيز ملف الـ PDF...';
-  note.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#5C3A1E;color:#fff;padding:10px 16px;border-radius:12px;z-index:999;font-size:13px';
+  note.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#5C3A1E;color:#fff;padding:10px 16px;border-radius:12px;z-index:10000;font-size:13px';
   document.body.appendChild(note);
+  const savedClass=document.body.className;
+  const hold=document.createElement('div');
+  hold.style.cssText='position:fixed;top:0;left:0;width:794px;background:#ffffff;z-index:9999;padding:16px;color:#000;direction:rtl;font-family:Tahoma,Arial,sans-serif;box-sizing:border-box';
+  hold.innerHTML=html;
   try{
     if(!window.html2canvas||!window.jspdf) throw new Error('مكتبة الـ PDF مش متحمّلة، اتأكد من الإنترنت');
+    document.body.className=savedClass.split(' ').filter(c=>c&&!c.startsWith('printing-')).join(' ');
+    document.body.appendChild(hold);
     const landscape=(cls==='printing-stat'||cls==='printing-aumonth');
     const pdf=new window.jspdf.jsPDF({orientation:landscape?'landscape':'portrait',unit:'mm',format:'a4'});
     const pw=pdf.internal.pageSize.getWidth()-10, ph=pdf.internal.pageSize.getHeight()-10;
-    const blocks=(cls==='printing-rates')?Array.from(root.querySelectorAll('.pblock')):[root];
+    const blocks=(cls==='printing-rates')?Array.from(hold.querySelectorAll('.pblock')):[hold];
     if(!blocks.length) throw new Error('مفيش حاجة تتطبع');
-    const saved=root.style.cssText;
-    root.style.cssText='display:block;position:fixed;top:0;left:0;width:794px;background:#ffffff;z-index:500;padding:16px;color:#000;direction:rtl;font-family:Tahoma,Arial,sans-serif;overflow:visible;height:auto';
     for(let i=0;i<blocks.length;i++){
       if(i>0) pdf.addPage();
       const canvas=await window.html2canvas(blocks[i],{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,width:794,windowWidth:794});
@@ -2765,8 +2768,9 @@ async function makePdf(cls){
   }catch(e){
     alert('تعذر تجهيز الـ PDF: '+(e&&e.message?e.message:'خطأ'));
   }finally{
+    hold.remove();
+    document.body.className=savedClass;
     note.remove();
-    root.style.cssText='';
   }
 }
 </script>
