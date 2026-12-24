@@ -2752,9 +2752,12 @@ async function makePdf(cls){
     const pw=pdf.internal.pageSize.getWidth()-10, ph=pdf.internal.pageSize.getHeight()-10;
     const blocks=(cls==='printing-rates')?Array.from(root.querySelectorAll('.pblock')):[root];
     if(!blocks.length) throw new Error('مفيش حاجة تتطبع');
+    const saved=root.style.cssText;
+    root.style.cssText='display:block;position:fixed;top:0;left:0;width:794px;background:#ffffff;z-index:500;padding:16px;color:#000;direction:rtl;font-family:Tahoma,Arial,sans-serif;overflow:visible;height:auto';
     for(let i=0;i<blocks.length;i++){
       if(i>0) pdf.addPage();
-      const canvas=await window.html2canvas(blocks[i],{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false});
+      const canvas=await window.html2canvas(blocks[i],{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,width:794,windowWidth:794});
+      if(!canvas.width||!canvas.height) throw new Error('المحتوى فاضي أو مش ظاهر');
       const r=Math.min(pw/canvas.width, ph/canvas.height);
       pdf.addImage(canvas.toDataURL('image/jpeg',0.95),'JPEG',5,5,canvas.width*r,canvas.height*r);
     }
@@ -2763,6 +2766,7 @@ async function makePdf(cls){
     alert('تعذر تجهيز الـ PDF: '+(e&&e.message?e.message:'خطأ'));
   }finally{
     note.remove();
+    root.style.cssText='';
   }
 }
 </script>
