@@ -224,8 +224,8 @@ body.viewer .adminonly{display:none!important}
 .dirb.tr{background:#1E6FD9}
 .skwrap{overflow-x:auto;margin-bottom:14px;border-radius:14px}
 .skdecl{display:flex;gap:8px;margin-top:4px}
-.skdecl input{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px}
-.skdecl select{padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px}
+.skdecl input{flex:1 1 0;width:auto;min-width:0;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px}
+.skdecl select{flex:0 0 118px;width:118px;padding:11px 6px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px}
 .printonly{display:none}
 .ptext{text-align:center;font-size:11px;font-weight:bold;line-height:1.5;color:var(--brown)}
 @media print{
@@ -340,6 +340,10 @@ body.printing-stat>*:not(#printRoot),body.printing-aumonth>*:not(#printRoot){dis
   body.printing-stat #printRoot .ptext,body.printing-aumonth #printRoot .ptext{text-align:center;font-size:9px;font-weight:bold;line-height:1.3}
   @page{size:A4 landscape;margin:6mm}
 }
+.unchip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:bold;color:#fff;background:#5C3A1E}
+.unrow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:6px;font-size:12px}
+.unrow small{color:var(--muted)}
+.unsearch{width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -422,6 +426,10 @@ body.printing-stat>*:not(#printRoot),body.printing-aumonth>*:not(#printRoot){dis
       <button class="tile" data-go="posts">
         <div class="ic"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg></div>
         <span>المنشورات</span>
+      </button>
+      <button class="tile" data-go="unified">
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15" r="2"/></svg></div>
+        <span>البحث والتقويم الشامل</span>
       </button>
       <button class="tile" data-go="activity">
         <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="1.5"/></svg></div>
@@ -535,6 +543,12 @@ body.printing-stat>*:not(#printRoot),body.printing-aumonth>*:not(#printRoot){dis
     <p class="sub">كل إضافة وتعديل وحذف بيتم في التطبيق، ومين عمله</p>
     <div id="actBody"></div>
   </section>
+  <section class="screen" id="unified">
+    <button class="back" data-home>→ الرئيسية</button>
+    <h2>البحث والتقويم الشامل</h2>
+    <p class="sub">كل الضبطيات والأعطال والأحداث والإجازات والقراءات في تقويم واحد</p>
+    <div id="unBody"></div>
+  </section>
 </main>
 
 <nav>
@@ -577,7 +591,8 @@ const db={
 const assets={
   async upload(blob,opts){
     const type=(opts&&opts.type)||blob.type||'application/octet-stream';
-    const ext=(type.split('/')[1]||'bin').split('+')[0];
+    const nm=(blob&&blob.name)||'';
+    const ext=(nm.includes('.')?nm.split('.').pop():((type.split('/')[1]||'bin').split('+')[0])).replace(/[^a-zA-Z0-9]/g,'').toLowerCase()||'bin';
     const path=crypto.randomUUID()+'.'+ext;
     const {error}=await sb.storage.from('files').upload(path,blob,{contentType:type,upsert:false});
     if(error){ const e=new Error(error.message||'تعذر رفع الملف'); const st=String(error.statusCode||''); if(st==='415') e.code='unsupported_type'; if(st==='413') e.code='too_large'; throw e; }
@@ -1545,7 +1560,7 @@ function pDocsHtml(cur){
   const list=PDOC.filter(x=>x.cat===cur.cat&&(cur.device==null||x.device===cur.device)&&(cur.emp==null||x.emp===cur.emp));
   let h='<h2>'+esc(cur.title)+'</h2><button class="save adminonly" data-pnew="1" style="margin-bottom:12px">+ مستند جديد قابل للتعديل</button>'
     +'<div class="hgrid adminonly" style="display:block"><label class="fl">عنوان الملف<input type="text" id="pTitle"></label>'
-    +'<label class="fl">اختار ملف (PDF أو صورة)<input type="file" id="pFile" accept="application/pdf,image/*"></label>'
+    +'<label class="fl">اختار أي ملف<input type="file" id="pFile"></label>'
     +'<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:13px"><input type="checkbox" id="pShrink" checked style="width:auto">ضغط الصور قبل الرفع (يوفر مساحة)</label>'
     +'<button class="save" id="pUp">رفع</button><div id="pMsg" class="hint"></div></div>';
   h+=list.length?list.map(x=>x.type==='doc'
@@ -1693,14 +1708,13 @@ async function pUpload(){
   const f=document.getElementById('pFile').files[0];
   if(!f){msg.textContent='اختار ملف الأول';return;}
   const isImg=f.type.startsWith('image/');
-  if(f.type!=='application/pdf'&&!isImg){msg.textContent='الصيغة دي مش مدعومة. ارفع PDF أو صورة';return;}
   msg.textContent='جاري الرفع...';
   let up;
   const shrink=document.getElementById('pShrink')&&document.getElementById('pShrink').checked;
   try{ up=await dUpload(f,shrink); }catch(err){ msg.textContent=err.message||'تعذر رفع الملف'; return; }
   if(isImg) msg.textContent='تم الرفع. الحجم اللي اتحفظ: '+(up.sizeBytes?(up.sizeBytes/1048576).toFixed(2)+' ميجا':'تم');
   const db=await window.claude.use('db'); if(!db){msg.textContent='قاعدة البيانات مش متاحة';return;}
-  const rec={id:'p'+Date.now(),cat:pCtx.cat,device:pCtx.device||null,emp:pCtx.emp==null?null:pCtx.emp,type:isImg?'img':'pdf',title:document.getElementById('pTitle').value.trim()||f.name,name:f.name,url:up.url,assetId:up.id,date:ymd(new Date())};
+  const rec={id:'p'+Date.now(),cat:pCtx.cat,device:pCtx.device||null,emp:pCtx.emp==null?null:pCtx.emp,type:isImg?'img':(f.type==='application/pdf'?'pdf':'file'),title:document.getElementById('pTitle').value.trim()||f.name,name:f.name,url:up.url,assetId:up.id,date:ymd(new Date())};
   await db.doc('docs/'+rec.id).set(rec);
   PDOC.push(rec);
   pRender();
@@ -2504,6 +2518,7 @@ function printNow(){
   if(cls&&html){
     document.getElementById('printRoot').innerHTML=html;
     document.body.classList.add(cls);
+    fitPrintNow(cls);
     setTimeout(()=>{ document.body.classList.remove(cls); document.getElementById('printRoot').innerHTML=''; }, 120000);
   }
   window.print();
@@ -2620,6 +2635,105 @@ document.getElementById('flBody').addEventListener('change',e=>{
 document.getElementById('flBody').addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.dataset.flf){ flF[e.target.dataset.flf]=e.target.value; flRender(); }
 });
+
+const UN_TYPES=[['all','كل الأنواع'],['seizure','الضبطيات والاشتباهات'],['fault','الأعطال'],['event','الأحداث المهمة'],['leave','الراحات والإجازات'],['reading','القراءات'],['cbc','تحاليل صورة الدم'],['audit','التدقيق اليومي']];
+const UN_COLS={seizures:'seizure',faults:'fault',events:'event',leaves:'leave',readings:'reading',cbc:'cbc',audit:'audit'};
+const UN_CHIP={seizure:'ضبطية',fault:'عطل',event:'حدث',leave:'إجازة',reading:'قراءة',cbc:'تحليل',audit:'تدقيق'};
+let unY=new Date().getFullYear(), unM=new Date().getMonth(), unDay=null, unQ='', unType='all', UN_ITEMS=[], UN_LOADED={};
+function unNormalize(col,x){
+  const t=UN_COLS[col]; let title='', extra='';
+  if(t==='seizure'){ title=(x.kind||'اشتباه')+' – '+(x.element||''); extra=(x.decls||[]).join('، ')+' '+(x.containers||[]).join('، ')+' '+(x.empName||'')+' '+(x.item||''); }
+  else if(t==='fault'){ title='عطل – '+(x.text||''); extra=(x.empName||'')+' '+(x.device||'M60'); }
+  else if(t==='event'){ title=x.title||''; extra=x.details||''; }
+  else if(t==='leave'){ title=(x.type||'')+' – '+(x.empName||''); extra=x.note||''; }
+  else if(t==='reading'){ const r=READINGS.find(q=>q[0]===x.type); title='قراءة '+(r?r[1]:'')+': '+(x.value||''); extra=x.note||''; }
+  else if(t==='cbc'){ const e=EMP.find(y=>y.id===x.emp); title='تحليل صورة الدم – '+(e?e.name:''); extra=x.doctor||''; }
+  else if(t==='audit'){ title='تدقيق يومي – '+(x.dev||'')+(x.inits?' ('+x.inits+')':''); extra=x.notes||''; }
+  return {col:col,type:t,date:x.date||'',time:x.time||'',title:title,extra:extra};
+}
+async function unLoadYear(y){
+  if(UN_LOADED[y]) return;
+  const all=[];
+  for(const c of Object.keys(UN_COLS)){
+    const rows=await kvRange(c, y+'-01-01', y+'-12-31');
+    rows.forEach(x=>all.push(unNormalize(c,x)));
+  }
+  UN_ITEMS=UN_ITEMS.filter(i=>!String(i.date).startsWith(String(y))).concat(all);
+  UN_LOADED[y]=true;
+}
+function unPass(i){ return unType==='all'||i.type===unType; }
+function unChipHtml(t){ return '<span class="unchip" style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:bold;color:#fff;background:#5C3A1E;margin-left:4px">'+(UN_CHIP[t]||'')+'</span>'; }
+function unRowHtml(i,clickable){
+  const inner='<div>'+unChipHtml(i.type)+'<b>'+esc(i.title)+'</b></div><small>'+esc(dfmt(i.date))+(i.time?' – '+esc(i.time):'')+'</small>'+(i.extra?'<br><span>'+esc(i.extra)+'</span>':'');
+  return clickable?'<button class="unrow" data-undate="'+i.date+'" style="display:block;width:100%;text-align:right;font:inherit;color:var(--text);cursor:pointer">'+inner+'</button>':'<div class="unrow">'+inner+'</div>';
+}
+function unRender(){
+  const b=document.getElementById('unBody');
+  const typeSel='<select data-untype style="width:100%;padding:11px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;margin-bottom:10px">'+UN_TYPES.map(([k,l])=>'<option value="'+k+'"'+(unType===k?' selected':'')+'>'+l+'</option>').join('')+'</select>';
+  const q=unQ.trim();
+  const search='<input class="unsearch" id="unQ" type="text" placeholder="ابحث بأي كلمة أو بالتاريخ (dd/mm/yyyy)" value="'+esc(unQ)+'">';
+  let h=typeSel+search;
+  if(q){
+    const date=evParseDate(q);
+    const list=UN_ITEMS.filter(i=>unPass(i)&&(date?i.date===date:(i.title+' '+i.extra+' '+i.date).toLowerCase().includes(q.toLowerCase())))
+      .sort((a,c)=>c.date.localeCompare(a.date)||String(c.time).localeCompare(String(a.time)));
+    h+='<div class="hint" style="margin-bottom:8px">النتايج: '+list.length+'</div>';
+    h+=list.length?list.slice(0,300).map(i=>unRowHtml(i,true)).join(''):'<div class="placeholder">مفيش نتايج</div>';
+    b.innerHTML=h;
+    const qi=document.getElementById('unQ'); if(qi){ qi.focus(); qi.setSelectionRange(qi.value.length,qi.value.length); }
+    return;
+  }
+  if(unDay===null){
+    const title=new Date(unY,unM,1).toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
+    const days=new Date(unY,unM+1,0).getDate(), lead=(new Date(unY,unM,1).getDay()+1)%7, now=new Date();
+    const mm=String(unM+1).padStart(2,'0');
+    h+='<div class="ycontrol"><button class="wk" data-unm="1">›</button><span>'+title+'</span><button class="wk" data-unm="-1">‹</button></div>'
+      +'<div class="dhead">'+FL_WEEK.map(w=>'<div>'+w+'</div>').join('')+'</div><div class="dgrid">';
+    for(let k=0;k<lead;k++) h+='<div class="dcell blank"></div>';
+    for(let d=1;d<=days;d++){
+      const key=unY+'-'+mm+'-'+String(d).padStart(2,'0');
+      const n=UN_ITEMS.filter(i=>i.date===key&&unPass(i)).length;
+      const isT=now.getFullYear()===unY&&now.getMonth()===unM&&now.getDate()===d;
+      h+='<button class="dcell'+(isT?' today':'')+'" style="'+(n?'background:#5C3A1E;color:#fff;border-color:#5C3A1E':'background:#DCEBFA;color:#1B3A5C;border-color:#B7D3F0')+'" data-und="'+d+'">'+d+(n?'<br><span class="flbadge" style="background:#F5B800;color:#5C3A1E">'+n+'</span>':'')+'</button>';
+    }
+    h+='</div>';
+    b.innerHTML=h; return;
+  }
+  const key=unY+'-'+String(unM+1).padStart(2,'0')+'-'+String(unDay).padStart(2,'0');
+  const list=UN_ITEMS.filter(i=>i.date===key&&unPass(i));
+  const full=new Date(unY,unM,unDay).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  h+='<button class="back" data-unback="1">→ رجوع للتقويم</button><div class="weekbar"><span>'+full+'</span></div>';
+  h+=list.length?list.map(i=>unRowHtml(i,false)).join(''):'<div class="placeholder">مفيش حاجة مسجلة في اليوم ده</div>';
+  b.innerHTML=h;
+}
+document.getElementById('unBody').addEventListener('click',async e=>{
+  const t=e.target;
+  const m=t.closest('[data-unm]'); if(m){ unM+=Number(m.dataset.unm); if(unM<0){unM=11;unY--;} if(unM>11){unM=0;unY++;} await unLoadYear(unY).catch(()=>{}); unDay=null; unRender(); return; }
+  const dy=t.closest('[data-und]'); if(dy){ unDay=Number(dy.dataset.und); unRender(); return; }
+  if(t.closest('[data-unback]')){ unDay=null; unRender(); return; }
+  const gd=t.closest('[data-undate]'); if(gd){ const p=gd.dataset.undate.split('-').map(Number); unY=p[0]; unM=p[1]-1; unDay=p[2]; unQ=''; await unLoadYear(unY).catch(()=>{}); unRender(); return; }
+});
+document.getElementById('unBody').addEventListener('input',e=>{ if(e.target.id==='unQ'){ unQ=e.target.value; unRender(); } });
+document.getElementById('unBody').addEventListener('change',e=>{ if(e.target.dataset.untype!==undefined){ unType=e.target.value; unRender(); } });
+document.querySelectorAll('[data-go="unified"]').forEach(el=>el.addEventListener('click',async()=>{
+  document.getElementById('title').textContent='البحث والتقويم الشامل';
+  unDay=null; unQ='';
+  try{ await unLoadYear(unY); }catch(e){ document.getElementById('unBody').innerHTML='<div class="placeholder">تعذر تحميل البيانات</div>'; return; }
+  unRender();
+}));
+
+function fitPrintNow(cls){
+  const root=document.getElementById('printRoot');
+  const landscape=(cls==='printing-stat'||cls==='printing-aumonth');
+  const maxH=landscape?740:1050;
+  root.style.zoom='';
+  root.querySelectorAll('.pblock').forEach(b=>{ b.style.zoom=''; });
+  const targets=(cls==='printing-rates')?Array.from(root.querySelectorAll('.pblock')):[root];
+  targets.forEach(t=>{
+    const h=t.scrollHeight;
+    if(h>maxH){ t.style.zoom=(maxH/h).toFixed(3); }
+  });
+}
 </script>
 <div id="pwModal">
   <div class="box">
