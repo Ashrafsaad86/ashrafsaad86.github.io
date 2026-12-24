@@ -774,7 +774,7 @@ function periodView(){
       DATA_KEYS.forEach(k=>sums[k]+=num(o[k]));
     }
     const s=summary(sums);
-    out+='<section class="pblock">'+hdr+'<div class="ph"><div>إسم الموقع: دمياط</div><div>طراز الجهاز: <b>'+dev+'</b></div><div>رقم السيريال: ____________</div><div>قراءة العداد عند بداية الفترة: ________</div><div>قراءة العداد عند نهاية الفترة: ________</div></div>'
+    out+='<section class="pblock">'+hdr+'<div class="ph" style="background:#ffffff;color:#000000;border:1px solid #000000"><div>إسم الموقع: دمياط</div><div>طراز الجهاز: <b>'+dev+'</b></div><div>رقم السيريال: ____________</div><div>قراءة العداد عند بداية الفترة: ________</div><div>قراءة العداد عند نهاية الفترة: ________</div></div>'
       +'<div class="tw"><table class="rtable ptable">'+thead()+rows
       +'<tr class="sumrow"><td>إجمالي</td>'+COLS.map(c=>cell(sums,c[0],false)).join('')+'</tr></table></div>'
       +'<div class="ftr"><span>عدد إجمالي: '+s.count+'</span><span>حاوية +: '+s.containers+'</span><span>شاحنة +: '+s.trucks+'</span><span>شهادة: '+s.certs+'</span></div>'
