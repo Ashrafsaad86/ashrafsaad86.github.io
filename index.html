@@ -344,6 +344,16 @@ body.printing-stat>*:not(#printRoot),body.printing-aumonth>*:not(#printRoot){dis
 .unrow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:6px;font-size:12px}
 .unrow small{color:var(--muted)}
 .unsearch{width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;margin-bottom:10px}
+
+#home .grid.rad{position:relative;display:block;width:min(92vw,380px);height:min(92vw,380px);margin:14px auto 8px}
+#home .grid.rad .tile{position:absolute;width:86px;height:86px;min-height:0;padding:6px;border-radius:50%;transform:translate(-50%,-50%);gap:3px;justify-content:center;box-shadow:0 2px 8px rgba(92,58,30,.18)}
+#home .grid.rad .tile .ic{width:30px;height:30px;border-radius:50%}
+#home .grid.rad .tile .ic svg{width:16px;height:16px}
+#home .grid.rad .tile span{font-size:10px;line-height:1.15}
+#home .grid.rad .tile.wide{grid-column:auto;flex-direction:column;min-height:0;padding:6px}
+#home .grid.rad .tile.wide small{display:none}
+#home .grid.rad .rad-c{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(135deg,#5C3A1E,#B03A2E);display:grid;place-items:center;box-shadow:0 0 0 4px #F5B800}
+#home .grid.rad .rad-c svg{width:78%;height:78%}
 </style>
 </head>
 <body>
@@ -394,7 +404,8 @@ body.printing-stat>*:not(#printRoot),body.printing-aumonth>*:not(#printRoot){dis
       <div class="dot"></div>
       <p>الأسبوع الحالي: توزيع الورديات يُحدّث يدوياً من الأدمن.</p>
     </div>
-    <div class="grid">
+    <div class="grid rad">
+      <div class="rad-c"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50,50 L35,22 A30,30 0 0 1 65,22 Z" fill="#F5B800"/><path d="M50,50 L78,50 A30,30 0 0 1 65,74 Z" fill="#F5B800"/><path d="M50,50 L35,74 A30,30 0 0 1 22,50 Z" fill="#F5B800"/><circle cx="50" cy="50" r="9" fill="#FFF4CC"/></svg></div>
       <button class="tile" data-go="shifts">
         <div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20c-.4-2.2-1.6-4-3.5-4.9"/></svg></div>
         <span>الورديات</span>
@@ -2793,6 +2804,18 @@ async function downloadFile(url,name){
     window.open(url,'_blank');
   }
 }
+
+function layoutRadial(){
+  const g=document.querySelector('#home .grid.rad'); if(!g) return;
+  const tiles=Array.from(g.querySelectorAll(':scope > .tile'));
+  const n=tiles.length;
+  tiles.forEach((t,i)=>{
+    const a=(-90+i*360/n)*Math.PI/180;
+    t.style.left=(50+38*Math.cos(a))+'%';
+    t.style.top=(50+38*Math.sin(a))+'%';
+  });
+}
+document.addEventListener('DOMContentLoaded',layoutRadial);
 </script>
 <div id="pwModal">
   <div class="box">
