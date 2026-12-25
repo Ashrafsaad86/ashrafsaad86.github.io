@@ -354,6 +354,10 @@ body.printing-stat>*:not(#printRoot),body.printing-aumonth>*:not(#printRoot){dis
 #home .grid.rad .tile.wide small{display:none}
 #home .grid.rad .rad-c{position:absolute;left:50%;top:50%;width:20%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(135deg,#5C3A1E,#B03A2E);display:grid;place-items:center;box-shadow:0 0 0 4px #F5B800}
 #home .grid.rad .rad-c svg{width:78%;height:78%}
+#home .grid{gap:14px}
+#home .grid .tile{min-height:124px;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+#home .grid .tile span{font-size:14px}
+#home .grid .tile .ic{width:48px;height:48px}
 </style>
 </head>
 <body>
@@ -404,9 +408,8 @@ body.printing-stat>*:not(#printRoot),body.printing-aumonth>*:not(#printRoot){dis
       <div class="dot"></div>
       <p>الأسبوع الحالي: توزيع الورديات يُحدّث يدوياً من الأدمن.</p>
     </div>
-    <div class="grid rad">
-      <div class="rad-c"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50,50 L35,22 A30,30 0 0 1 65,22 Z" fill="#F5B800"/><path d="M50,50 L78,50 A30,30 0 0 1 65,74 Z" fill="#F5B800"/><path d="M50,50 L35,74 A30,30 0 0 1 22,50 Z" fill="#F5B800"/><circle cx="50" cy="50" r="9" fill="#FFF4CC"/></svg></div>
-      <button class="tile" data-go="shifts">
+    <div class="grid">
+            <button class="tile" data-go="shifts">
         <div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20c-.4-2.2-1.6-4-3.5-4.9"/></svg></div>
         <span>الورديات</span>
       </button>
@@ -2810,26 +2813,19 @@ function trefoilMix(a,b,t){
   return '#'+pa.map((v,i)=>Math.round(v+(pb[i]-v)*t).toString(16).padStart(2,'0')).join('');
 }
 function layoutRadial(){
-  const g=document.querySelector('#home .grid.rad'); if(!g) return;
+  const g=document.querySelector('#home .grid'); if(!g) return;
+  const ORDER=['faults','rates','unified','shifts','readings','search','medical','audit','posts','activity','events'];
   const tiles=Array.from(g.querySelectorAll(':scope > .tile'));
-  const CENTER={faults:{ang:-90,c:'#1F5F8B'},rates:{ang:30,c:'#B03A2E'},unified:{ang:150,c:'#2E8B57'}};
-  const outer=[];
-  tiles.forEach(t=>{
-    const key=t.dataset.go;
-    const reset=(bg,color)=>{ t.style.background=bg; t.style.color=color; };
-    if(CENTER[key]){
-      const cfg=CENTER[key], a=cfg.ang*Math.PI/180, R=24;
-      t.style.left=(50+R*Math.cos(a))+'%'; t.style.top=(50+R*Math.sin(a))+'%';
-      reset(cfg.c,'#ffffff'); t.style.borderColor='transparent';
-      const ic=t.querySelector('.ic'); if(ic){ ic.style.background='#ffffff'; const sv=ic.querySelector('svg'); if(sv) sv.style.stroke=cfg.c; }
-    } else { outer.push(t); }
-  });
-  const n=outer.length;
-  outer.forEach((t,i)=>{
-    const a=(-90+22.5+i*360/n)*Math.PI/180, R=44;
-    t.style.left=(50+R*Math.cos(a))+'%'; t.style.top=(50+R*Math.sin(a))+'%';
-    const col=trefoilMix('#B03A2E','#6A2C91', n>1?i/(n-1):0);
-    t.style.background=col; t.style.color='#ffffff'; t.style.borderColor='transparent';
+  const byKey={}; tiles.forEach(t=>{ byKey[t.dataset.go]=t; });
+  const COLOR={faults:'#1F5F8B',rates:'#B03A2E',unified:'#2E8B57'};
+  const rest=ORDER.filter(k=>!COLOR[k]&&byKey[k]);
+  ORDER.forEach(k=>{ if(byKey[k]) g.appendChild(byKey[k]); });
+  ORDER.forEach(k=>{
+    const t=byKey[k]; if(!t) return;
+    let bg;
+    if(COLOR[k]) bg=COLOR[k];
+    else { const i=rest.indexOf(k); bg=trefoilMix('#B03A2E','#6A2C91', rest.length>1?i/(rest.length-1):0); }
+    t.style.background=bg; t.style.color='#ffffff'; t.style.borderColor='transparent';
     const ic=t.querySelector('.ic'); if(ic){ ic.style.background='rgba(255,255,255,.25)'; const sv=ic.querySelector('svg'); if(sv) sv.style.stroke='#ffffff'; }
   });
 }
