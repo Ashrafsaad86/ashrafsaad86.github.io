@@ -1566,10 +1566,10 @@ function pDocsHtml(cur){
     +'<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:13px"><input type="checkbox" id="pShrink" checked style="width:auto">ضغط الصور قبل الرفع (يوفر مساحة)</label>'
     +'<button class="save" id="pUp">رفع</button><div id="pMsg" class="hint"></div></div>';
   h+=list.length?list.map(x=>x.type==='doc'
-    ?'<div class="flrow"><b>'+esc(x.title)+'</b><br><small>مستند قابل للتعديل – '+dfmt(x.updated||x.date)+'</small><div class="flact"><button class="pfa adminonly" data-pedit="'+x.id+'">تعديل</button><button class="pfa adminonly" data-pword="'+x.id+'">تحميل Word</button><button class="fdel adminonly" data-pdel="'+x.id+'">'+(pDelPending===x.id?'تأكيد الحذف':'حذف')+'</button></div></div>'
+    ?'<div class="flrow"><b>'+esc(x.title)+'</b><br><small>مستند قابل للتعديل – '+dfmt(x.updated||x.date)+'</small><div class="flact"><button class="pfa adminonly" data-pedit="'+x.id+'">تعديل</button><button class="pfa" data-pword="'+x.id+'">تحميل Word</button><button class="fdel adminonly" data-pdel="'+x.id+'">'+(pDelPending===x.id?'تأكيد الحذف':'حذف')+'</button></div></div>'
     :x.type==='img'
-    ?'<div class="flrow"><b>'+esc(x.title)+'</b><br><small>صورة – '+dfmt(x.date)+'</small><img src="'+esc(x.url)+'" alt="" style="display:block;max-width:100%;border-radius:10px;margin-top:8px"><div class="flact"><a class="pfa" href="'+esc(x.url)+'" target="_blank" rel="noopener">فتح الصورة</a><button class="fdel adminonly" data-pdel="'+x.id+'">'+(pDelPending===x.id?'تأكيد الحذف':'حذف')+'</button></div></div>'
-    :'<div class="flrow"><b>'+esc(x.title)+'</b><br><small>'+esc(x.name)+' – '+dfmt(x.date)+'</small><div class="flact"><a class="pfa" href="'+esc(x.url)+'" target="_blank" rel="noopener">فتح الملف</a><button class="fdel adminonly" data-pdel="'+x.id+'">'+(pDelPending===x.id?'تأكيد الحذف':'حذف')+'</button></div></div>').join(''):'<div class="placeholder">مفيش ملفات لسه</div>';
+    ?'<div class="flrow"><b>'+esc(x.title)+'</b><br><small>صورة – '+dfmt(x.date)+'</small><img src="'+esc(x.url)+'" alt="" style="display:block;max-width:100%;border-radius:10px;margin-top:8px"><div class="flact"><a class="pfa" href="'+esc(x.url)+'" target="_blank" rel="noopener">فتح الصورة</a><button class="pfa" data-pdl="'+esc(x.url)+'" data-pname="'+esc(x.name||x.title||'صورة')+'">تحميل</button><button class="fdel adminonly" data-pdel="'+x.id+'">'+(pDelPending===x.id?'تأكيد الحذف':'حذف')+'</button></div></div>'
+    :'<div class="flrow"><b>'+esc(x.title)+'</b><br><small>'+esc(x.name)+' – '+dfmt(x.date)+'</small><div class="flact"><a class="pfa" href="'+esc(x.url)+'" target="_blank" rel="noopener">فتح الملف</a><button class="pfa" data-pdl="'+esc(x.url)+'" data-pname="'+esc(x.name||x.title||'ملف')+'">تحميل</button><button class="fdel adminonly" data-pdel="'+x.id+'">'+(pDelPending===x.id?'تأكيد الحذف':'حذف')+'</button></div></div>').join(''):'<div class="placeholder">مفيش ملفات لسه</div>';
   return h;
 }
 let pEdit=null, dCur=null, dRange=null;
@@ -1730,7 +1730,8 @@ async function pDelete(id){
 }
 document.getElementById('postBody').addEventListener('click',e=>{
   const t=e.target;
-  if(!PADMIN && t.closest('.adminonly,[data-pnew],[data-pedit],[data-pword],[data-pdel],#pUp,#deSave,#deWord,[data-cmd]')) return;
+  if(!PADMIN && t.closest('.adminonly,[data-pnew],[data-pedit],[data-pdel],#pUp,#deSave,#deWord,[data-cmd]')) return;
+  const pdl=t.closest('[data-pdl]'); if(pdl){ downloadFile(pdl.dataset.pdl, pdl.dataset.pname); return; }
   const tp=t.closest('[data-ptop]'); if(tp){pNav={top:tp.dataset.ptop,sub:null,dev:null,emp:null};pRender();return;}
   const pd=t.closest('[data-pdev]'); if(pd){pNav.dev=pd.dataset.pdev;pRender();return;}
   const ps=t.closest('[data-psub]'); if(ps){pNav.sub=ps.dataset.psub;pRender();return;}
@@ -2775,6 +2776,21 @@ async function makePdf(cls, html){
     hold.remove();
     document.body.className=savedClass;
     note.remove();
+  }
+}
+
+async function downloadFile(url,name){
+  try{
+    const r=await fetch(url);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const blob=await r.blob();
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=name||'ملف';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }catch(e){
+    window.open(url,'_blank');
   }
 }
 </script>
