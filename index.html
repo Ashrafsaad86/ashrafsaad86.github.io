@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://doklnwnqgbkozxtteodd.supabase.co; connect-src 'self' https://doklnwnqgbkozxtteodd.supabase.co wss://doklnwnqgbkozxtteodd.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#5C3A1E">
 <link rel="icon" href="icon-512.png">
@@ -622,7 +623,7 @@ const user={
   async id(){const {data}=await sb.auth.getUser(); return data&&data.user?data.user.id:null;},
   async canEdit(){const {data}=await sb.from('members').select('role').eq('uid',(await sb.auth.getUser()).data.user.id).maybeSingle(); return !!(data&&data.role==='admin');},
   async profiles(ids){
-    const {data}=await sb.from('members').select('uid,name').in('uid',ids);
+    const {data}=await sb.rpc('member_names',{ids:ids});
     const out={}; (data||[]).forEach(m=>{out[m.uid]={id:m.uid,name:m.name};});
     ids.forEach(id=>{if(!out[id]) out[id]={id:id,name:''};});
     return out;
@@ -659,14 +660,19 @@ window.claude={
 })();
 async function doLogin(){
   const msg=document.getElementById('loginMsg');
-  const phone=document.getElementById('lgPhone').value.trim();
+  let phone=document.getElementById('lgPhone').value.replace(/[^0-9]/g,'');
   const code=document.getElementById('lgCode').value.trim();
-  if(!phone||!code){msg.textContent='اكتب رقم الموبايل والكود';return;}
+  if(phone.startsWith('0020')) phone=phone.slice(4);
+  else if(phone.startsWith('20') && phone.length===12) phone='0'+phone.slice(2);
+  if(!phone||!code){ msg.textContent='اكتب رقم الموبايل والكود'; return; }
+  if(phone.length!==11){ msg.textContent='رقم الموبايل لازم يكون 11 رقم'; return; }
+  msg.style.color='#B03A2E';
   msg.textContent='جاري الدخول...';
   const {error}=await sb.auth.signInWithPassword({email:phone+'@xray-app.com',password:code});
-  if(error){msg.textContent='الرقم أو الكود غلط: '+error.message+' | الإيميل المستخدم: '+phone+'@xray-app.com';return;}
-  const {data:m,error:me}=await sb.from('members').select('active').eq('uid',(await sb.auth.getUser()).data.user.id).maybeSingle();
-  if(!m||!m.active){await sb.auth.signOut(); msg.textContent='الحساب ده مش مفعّل. كلم الأدمن'+(me?' | خطأ: '+me.message:' | لا توجد بيانات للعضو')+(m?' | active='+m.active:'');return;}
+  if(error){ msg.textContent='الرقم أو الكود غلط'; return; }
+  const {data:u}=await sb.auth.getUser();
+  const {data:m}=await sb.from('members').select('active').eq('uid',u.user.id).maybeSingle();
+  if(!m||!m.active){ await sb.auth.signOut(); msg.textContent='الحساب ده مش مفعّل، كلم الأدمن'; return; }
   location.reload();
 }
 </script>
@@ -696,9 +702,9 @@ function renderShifts(){
   const w=getWeek();
   document.querySelectorAll('.stab').forEach(b=>b.classList.toggle('on',b.dataset.s===curShift));
   const ids=w[curShift].filter(id=>EMP.some(x=>x.id===id));
-  document.getElementById('shiftList').innerHTML=ids.length?ids.map(id=>{const e=EMP.find(x=>x.id===id);return '<div class="row"><button class="who" data-emp="'+id+'"><b>'+e.name+'</b><small>'+e.job+'</small></button><button class="rm" data-rm="'+id+'" aria-label="حذف">حذف</button></div>';}).join(''):'<div class="placeholder">مفيش موظفين في الوردية دي لسه</div>';
+  document.getElementById('shiftList').innerHTML=ids.length?ids.map(id=>{const e=EMP.find(x=>x.id===id);return '<div class="row"><button class="who" data-emp="'+id+'"><b>'+esc(e.name)+'</b><small>'+esc(e.job)+'</small></button><button class="rm" data-rm="'+id+'" aria-label="حذف">حذف</button></div>';}).join(''):'<div class="placeholder">مفيش موظفين في الوردية دي لسه</div>';
   const used=new Set(Object.values(w).flat());
-  document.getElementById('addSel').innerHTML='<option value="">+ إضافة موظف للوردية</option>'+EMP.filter(e=>!used.has(e.id)).map(e=>'<option value="'+e.id+'">'+e.name+'</option>').join('');
+  document.getElementById('addSel').innerHTML='<option value="">+ إضافة موظف للوردية</option>'+EMP.filter(e=>!used.has(e.id)).map(e=>'<option value="'+e.id+'">'+esc(e.name)+'</option>').join('');
 }
 document.querySelectorAll('[data-go="shifts"]').forEach(el=>el.addEventListener('click',()=>{renderWeek();renderShifts();loadData().catch(()=>{document.getElementById('shiftList').innerHTML='<div class="placeholder">تعذر تحميل البيانات من قاعدة البيانات</div>';});}));
 document.getElementById('prevW').addEventListener('click',()=>{weekOffset--;renderWeek();renderShifts();});
@@ -854,7 +860,7 @@ function openProfile(id){
     if(k==='ph'&&v){v='<a href="tel:0'+v+'" style="color:var(--brown);font-weight:bold">0'+v+'</a>';}
     return '<div class="prow"><b>'+l+'</b><span>'+(v?v:'—')+'</span></div>';
   }).join('');
-  document.getElementById('profBody').innerHTML='<div class="phead"><h2>'+e.name+'</h2><p>'+e.job+'</p></div><div class="prof">'+rows+'</div><div class="acts"><button data-act="edit" data-id="'+id+'">تعديل البيانات</button><button class="danger" data-act="leave" data-id="'+id+'">نقل للأرشيف</button></div>';
+  document.getElementById('profBody').innerHTML='<div class="phead"><h2>'+esc(e.name)+'</h2><p>'+esc(e.job)+'</p></div><div class="prof">'+rows+'</div><div class="acts"><button data-act="edit" data-id="'+id+'">تعديل البيانات</button><button class="danger" data-act="leave" data-id="'+id+'">نقل للأرشيف</button></div>';
   backTo='shifts';
   go('profile');
   document.getElementById('title').textContent=e.name;
@@ -2830,6 +2836,16 @@ function layoutRadial(){
   });
 }
 document.addEventListener('DOMContentLoaded',layoutRadial);
+
+(function(){
+  let last=Date.now();
+  ['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{ last=Date.now(); },{passive:true}));
+  setInterval(async()=>{
+    if(Date.now()-last<30*60*1000) return;
+    const {data}=await sb.auth.getSession();
+    if(data&&data.session){ await sb.auth.signOut(); location.reload(); }
+  },60000);
+})();
 </script>
 <div id="pwModal">
   <div class="box">
