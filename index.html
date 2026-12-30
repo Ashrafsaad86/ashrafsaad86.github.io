@@ -2501,12 +2501,8 @@ async function logAct(action,path,data){
   try{
     const col=String(path).split('/')[0];
     if(col==='activity') return;
-    const db=await window.claude.use('db'); if(!db) return;
-    const u=await window.claude.use('user');
-    const uid=u?await u.id():null;
     const summ=data?(data.title||data.name||data.empName||data.text||data.element||data.item||data.code||''):'';
-    const rec={id:'a'+Date.now()+Math.random().toString(36).slice(2,6),at:new Date().toISOString(),uid:uid||'',action:action,col:col,ref:String(path),summary:String(summ).slice(0,160)};
-    await db.doc('activity/'+rec.id).set(rec);
+    await sb.rpc('log_activity',{p_action:action,p_col:col,p_ref:String(path),p_summary:String(summ).slice(0,160)});
   }catch(e){}
 }
 (function installActivityLog(){
@@ -2889,12 +2885,7 @@ document.addEventListener('DOMContentLoaded',layoutRadial);
 
 async function logOpen(){
   try{
-    const db=await window.claude.use('db'); if(!db) return;
-    const u=await window.claude.use('user');
-    const uid=u?await u.id():null;
-    const id='a'+Date.now()+Math.random().toString(36).slice(2,6);
-    if(!uid) throw new Error('الحساب مش ظاهر للتطبيق');
-    await db.doc('activity/'+id).set({id:id,at:new Date().toISOString(),uid:uid,action:'فتح التطبيق',col:'app',ref:'app',summary:''});
+    await sb.rpc('log_activity',{p_action:'فتح التطبيق',p_col:'app',p_ref:'app',p_summary:''});
   }catch(e){
     const t=document.createElement('div');
     t.textContent='تعذر تسجيل فتح التطبيق: '+(e&&e.message?e.message:'خطأ');
