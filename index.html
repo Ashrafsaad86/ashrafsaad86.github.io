@@ -399,6 +399,7 @@ body.viewer #home .tile[data-go="activity"]{display:none!important}
   <div>
     <h1 id="title">إدارة الفحص بالأشعة</h1>
     <small>جمارك دمياط</small>
+    <small id="whoami" style="opacity:.9"></small>
   </div>
 <button id="topBack" class="pwbtn" style="display:none">→ رجوع</button>
 <button id="pwBtn" class="pwbtn">تغيير الكود</button>
@@ -2917,6 +2918,18 @@ document.addEventListener('DOMContentLoaded',function(){
     history.back();
   });
 });
+
+(async function(){
+  try{
+    const {data}=await sb.auth.getSession();
+    if(!data||!data.session) return;
+    const uid=data.session.user.id;
+    const {data:rows}=await sb.rpc('member_names',{ids:[uid]});
+    const me=(rows||[]).find(r=>r.uid===uid);
+    const el=document.getElementById('whoami');
+    if(el) el.textContent='مسجل دخول: '+(me?me.name:'حساب غير معروف');
+  }catch(e){}
+})();
 </script>
 <div id="pwModal">
   <div class="box">
