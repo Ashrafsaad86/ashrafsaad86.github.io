@@ -359,6 +359,8 @@ body.printing-stat>*:not(#printRoot),body.printing-aumonth>*:not(#printRoot){dis
 #home .grid .tile{min-height:124px;box-shadow:0 4px 12px rgba(0,0,0,.12)}
 #home .grid .tile span{font-size:14px}
 #home .grid .tile .ic{width:48px;height:48px}
+body.viewer #addSel,body.viewer .rm{display:none!important}
+body.viewer #home .tile[data-go="activity"]{display:none!important}
 </style>
 </head>
 <body>
@@ -805,12 +807,35 @@ function periodView(){
   });
   return out;
 }
+const RT_LOADED={};
+async function rLoadMonth(){
+  if(rMonth===null) return;
+  const key='rt'+rYear+'-'+rMonth; if(RT_LOADED[key]) return;
+  const mm=String(rMonth+1).padStart(2,'0');
+  const last=new Date(rYear,rMonth+1,0).getDate();
+  const rows=await kvRange('rates', rYear+'-'+mm+'-01', rYear+'-'+mm+'-'+String(last).padStart(2,'0'));
+  rows.forEach(r=>{
+    const [y,m,d]=String(r.date).split('-').map(Number);
+    const k=y+'-'+(m-1)+'-'+d;
+    rateData[k]=rateData[k]||{};
+    rateData[k][r.dev]=r.values||{};
+  });
+  RT_LOADED[key]=true;
+}
+async function rSaveDay(dev,key){
+  const parts=key.split('-').map(Number);
+  const date=parts[0]+'-'+String(parts[1]+1).padStart(2,'0')+'-'+String(parts[2]).padStart(2,'0');
+  const db=await window.claude.use('db'); if(!db) return;
+  const id='rt_'+dev+'_'+date;
+  await db.doc('rates/'+id).set({id:id,dev:dev,date:date,values:(rateData[key]&&rateData[key][dev])||{}});
+}
 function rShow(){
   const show=(id,on)=>{document.getElementById(id).style.display=on?'':'none';};
   show('rYear',rMonth===null); show('rMonth',rMonth!==null&&rDay===null&&rHalf===null);
   show('rDay',rDay!==null&&rHalf===null); show('rPeriod',rHalf!==null);
   document.getElementById('rBack').style.display=rMonth===null?'none':'';
   rRender();
+  rLoadMonth().then(()=>{ if(rMonth!==null) rRender(); }).catch(()=>{});
 }
 function rRender(){
   const yv=document.getElementById('rYear'), mv=document.getElementById('rMonth'), dv=document.getElementById('rDay'), pv=document.getElementById('rPeriod');
@@ -845,6 +870,7 @@ document.getElementById('rPeriod').addEventListener('click',e=>{const b=e.target
 document.getElementById('rDay').addEventListener('input',e=>{
   const i=e.target;if(!i.dataset.k)return;
   const o=dayData(rKey(),i.dataset.dev);o[i.dataset.k]=i.value;
+  rSaveDay(i.dataset.dev,rKey()).catch(()=>{});
   const t=totals(o),tr=i.closest('tr');
   tr.querySelector('[data-tot="tot20"]').textContent=t.tot20||'';
   tr.querySelector('[data-tot="tot40"]').textContent=t.tot40||'';
@@ -1179,6 +1205,7 @@ document.getElementById('medBody').addEventListener('input',e=>{
   else if(t.dataset.h!==undefined){medState.hdr[t.dataset.h]=t.value;}
 });
 document.getElementById('medBody').addEventListener('change',e=>{
+  if(e.target.dataset.m!==undefined||e.target.dataset.note!==undefined||e.target.dataset.h!==undefined){ if(medEmp!=null&&medState) medSaveRec().catch(()=>{}); }
   if(e.target.id==='medYr'){medYear=Number(e.target.value);medLoad();}
   if(e.target.id==='medSt'){medStart=Number(e.target.value);medLoad();}
 });
@@ -2455,7 +2482,7 @@ window.addEventListener('beforeprint',()=>{
 window.addEventListener('afterprint',()=>{document.body.classList.remove('printing-au');});
 document.querySelectorAll('[data-go="audit"]').forEach(el=>el.addEventListener('click',()=>{auDay=null;auLoad().catch(()=>{});}));
 
-const ACT_COLS={employees:'الموظفين',shifts:'الورديات',leaves:'الراحات والإجازات',readings:'القراءات',faults:'الأعطال',seizures:'الضبطيات والاشتباهات',events:'الأحداث المهمة',docs:'المنشورات والمستندات',doses:'سجل الجرعات',cbc:'تحاليل صورة الدم',spatial:'المسح الإشعاعي المكاني',audit:'التدقيق اليومي والأسبوعي',auditlists:'قوائم التدقيق',archive:'الأرشيف'};
+const ACT_COLS={employees:'الموظفين',shifts:'الورديات',leaves:'الراحات والإجازات',readings:'القراءات',faults:'الأعطال',seizures:'الضبطيات والاشتباهات',events:'الأحداث المهمة',docs:'المنشورات والمستندات',doses:'سجل الجرعات',cbc:'تحاليل صورة الدم',spatial:'المسح الإشعاعي المكاني',audit:'التدقيق اليومي والأسبوعي',auditlists:'قوائم التدقيق',archive:'الأرشيف',app:'التطبيق'};
 async function logAct(action,path,data){
   try{
     const col=String(path).split('/')[0];
@@ -2844,6 +2871,22 @@ document.addEventListener('DOMContentLoaded',layoutRadial);
     const {data}=await sb.auth.getSession();
     if(data&&data.session){ await sb.auth.signOut(); location.reload(); }
   },60000);
+})();
+
+async function logOpen(){
+  try{
+    const db=await window.claude.use('db'); if(!db) return;
+    const u=await window.claude.use('user');
+    const uid=u?await u.id():null;
+    const id='a'+Date.now()+Math.random().toString(36).slice(2,6);
+    await db.doc('activity/'+id).set({id:id,at:new Date().toISOString(),uid:uid||'',action:'فتح التطبيق',col:'app',ref:'app',summary:''});
+  }catch(e){}
+}
+(async function(){
+  try{ const u=await window.claude.use('user'); PADMIN=!!(u&&await u.canEdit()); }catch(e){ PADMIN=false; }
+  document.body.classList.toggle('viewer',!PADMIN);
+  const {data}=await sb.auth.getSession();
+  if(data&&data.session) logOpen();
 })();
 </script>
 <div id="pwModal">
