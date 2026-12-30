@@ -2892,8 +2892,15 @@ async function logOpen(){
     const u=await window.claude.use('user');
     const uid=u?await u.id():null;
     const id='a'+Date.now()+Math.random().toString(36).slice(2,6);
-    await db.doc('activity/'+id).set({id:id,at:new Date().toISOString(),uid:uid||'',action:'فتح التطبيق',col:'app',ref:'app',summary:''});
-  }catch(e){}
+    if(!uid) throw new Error('الحساب مش ظاهر للتطبيق');
+    await db.doc('activity/'+id).set({id:id,at:new Date().toISOString(),uid:uid,action:'فتح التطبيق',col:'app',ref:'app',summary:''});
+  }catch(e){
+    const t=document.createElement('div');
+    t.textContent='تعذر تسجيل فتح التطبيق: '+(e&&e.message?e.message:'خطأ');
+    t.style.cssText='position:fixed;bottom:12px;left:8px;right:8px;background:#B03A2E;color:#fff;padding:10px;border-radius:12px;z-index:9999;font-size:12px;text-align:center';
+    document.body.appendChild(t);
+    setTimeout(()=>t.remove(),12000);
+  }
 }
 (async function(){
   try{ const u=await window.claude.use('user'); PADMIN=!!(u&&await u.canEdit()); }catch(e){ PADMIN=false; }
