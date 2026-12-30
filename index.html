@@ -400,6 +400,7 @@ body.viewer #home .tile[data-go="activity"]{display:none!important}
     <h1 id="title">إدارة الفحص بالأشعة</h1>
     <small>جمارك دمياط</small>
   </div>
+<button id="topBack" class="pwbtn" style="display:none">→ رجوع</button>
 <button id="pwBtn" class="pwbtn">تغيير الكود</button>
 <button id="logoutBtn" class="pwbtn">خروج</button>
 </header>
@@ -681,12 +682,19 @@ async function doLogin(){
 
 <script>
 const titles={home:"إدارة الفحص بالأشعة",shifts:"الورديات",posts:"المنشورات",rates:"المعدلات اليومية",faults:"الأعطال",readings:"سجل القراءات",search:"ضبطيات واشتباهات",chat:"المحادثة"};
-function go(id){
+function showScreen(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on', s.id===id));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.go===id));
   document.getElementById('title').textContent=titles[id]||titles.home;
+  const tb=document.getElementById('topBack'); if(tb) tb.style.display=(id==='home')?'none':'';
   window.scrollTo(0,0);
 }
+function go(id){
+  if(!(history.state&&history.state.screen===id)) history.pushState({screen:id},'');
+  showScreen(id);
+}
+window.addEventListener('popstate',e=>{ showScreen((e.state&&e.state.screen)||'home'); });
+history.replaceState({screen:'home'},'');
 document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click',()=>go(el.dataset.go)));
 document.querySelectorAll('[data-home]').forEach(el=>el.addEventListener('click',()=>go('home')));
 let EMP=[];
@@ -730,7 +738,7 @@ document.getElementById('shiftList').addEventListener('click',e=>{
 });
 
 
-let rYear=2026, rMonth=null, rDay=null, rHalf=null, rDevFilter=null;
+let rYear=2026, rMonth=null, rDay=null, rHalf=null, rDevFilter=null, rDev=null;
 const DEVICES=['M60','P60','G60'];
 const CONT=['صادر','وارد','ترانزيت','فارغ'];
 const CERT='شهادات';
@@ -768,7 +776,7 @@ function thead(){
 }
 function dayHTML(){
   const full=new Date(rYear,rMonth,rDay).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  return '<div class="weekbar"><span>'+full+'</span></div>'+DEVICES.map(dev=>{
+  return '<div class="weekbar"><span>'+full+'</span></div>'+[rDev].map(dev=>{
     const o=dayData(rKey(),dev);
     return '<h3 class="devh">'+dev+'</h3><div class="tw"><table class="rtable">'+thead()+'<tr><td>'+rDay+'</td>'+COLS.map(c=>cell(o,c[0],true,dev)).join('')+'</tr></table></div>';
   }).join('')+'<p class="hint">القيم بتتحفظ لليوم ده تلقائياً.</p>';
@@ -786,8 +794,8 @@ function periodView(){
   const hdr=letterhead()+'<div class="weekbar"><span>بيان بمعدلات الأداء عن النصف '+(rHalf===1?'الأول':'الثاني')+' من شهر '+mName+' &nbsp; (بداية من يوم ('+from+') حتى يوم ('+to+'))</span></div>';
   let out='<button class="rdact" data-prnow="1" style="width:100%;margin-bottom:12px;padding:12px">طباعة</button>';
   const sel='<div class="ctl act2 devsel" style="margin-bottom:14px">'+['M60','P60','G60',''].map(d=>{const on=(rDevFilter||'')===d;return '<button class="'+(on?'pbtn':'sbtn')+'" data-devsel="'+d+'">'+(d?d:'كل الأجهزة')+'</button>';}).join('')+'</div>';
-  out=sel+out;
-  DEVICES.filter(d=>!rDevFilter||d===rDevFilter).forEach(dev=>{
+  out=out;
+  DEVICES.filter(d=>d===rDev).forEach(dev=>{
     let rows='';const sums={};
     DATA_KEYS.forEach(k=>sums[k]=0);
     for(let d=from;d<=to;d++){
@@ -833,14 +841,18 @@ function rShow(){
   const show=(id,on)=>{document.getElementById(id).style.display=on?'':'none';};
   show('rYear',rMonth===null); show('rMonth',rMonth!==null&&rDay===null&&rHalf===null);
   show('rDay',rDay!==null&&rHalf===null); show('rPeriod',rHalf!==null);
-  document.getElementById('rBack').style.display=rMonth===null?'none':'';
+  document.getElementById('rBack').style.display=rDev===null?'none':'';
   rRender();
   rLoadMonth().then(()=>{ if(rMonth!==null) rRender(); }).catch(()=>{});
 }
 function rRender(){
   const yv=document.getElementById('rYear'), mv=document.getElementById('rMonth'), dv=document.getElementById('rDay'), pv=document.getElementById('rPeriod');
+  if(rDev===null){
+    yv.innerHTML='<div class="mgrid" style="grid-template-columns:1fr">'+DEVICES.map(d=>'<button class="mtile" data-rdev="'+d+'" style="padding:26px 8px;font-size:18px">'+d+'</button>').join('')+'</div>';
+    return;
+  }
   if(rMonth===null){
-    let h='<div class="ycontrol"><button class="wk" data-yn="1">›</button><span>'+rYear+'</span><button class="wk" data-yn="-1">‹</button></div><div class="mgrid">';
+    let h='<div class="weekbar"><span>جهاز '+rDev+'</span></div><div class="ycontrol"><button class="wk" data-yn="1">›</button><span>'+rYear+'</span><button class="wk" data-yn="-1">‹</button></div><div class="mgrid">';
     for(let m=0;m<12;m++) h+='<button class="mtile" data-m="'+m+'">'+new Date(rYear,m,1).toLocaleDateString('ar-EG',{month:'long'})+'</button>';
     yv.innerHTML=h+'</div>'; return;
   }
@@ -856,9 +868,10 @@ function rRender(){
   }
   dv.innerHTML=dayHTML();
 }
-document.querySelectorAll('[data-go="rates"]').forEach(el=>el.addEventListener('click',()=>{rMonth=null;rDay=null;rHalf=null;rShow();}));
-document.getElementById('rBack').addEventListener('click',()=>{if(rHalf!==null)rHalf=null;else if(rDay!==null)rDay=null;else rMonth=null;rShow();});
+document.querySelectorAll('[data-go="rates"]').forEach(el=>el.addEventListener('click',()=>{rDev=null;rMonth=null;rDay=null;rHalf=null;rShow();}));
+document.getElementById('rBack').addEventListener('click',()=>{if(rHalf!==null)rHalf=null;else if(rDay!==null)rDay=null;else if(rMonth!==null)rMonth=null;else rDev=null;rShow();});
 document.getElementById('rYear').addEventListener('click',e=>{
+  const rd=e.target.closest('[data-rdev]'); if(rd){ rDev=rd.dataset.rdev; rMonth=null; rDay=null; rHalf=null; rShow(); return; }
   const yn=e.target.closest('[data-yn]');if(yn){rYear+=Number(yn.dataset.yn);rRender();return;}
   const m=e.target.closest('[data-m]');if(m){rMonth=Number(m.dataset.m);rDay=null;rHalf=null;rShow();}
 });
@@ -2301,7 +2314,7 @@ function augAddHtml(kind){
   const lbl=kind==='D'?'تدقيق يومي':'تدقيق أسبوعي';
   return '<div class="ctl" style="margin-top:8px;display:flex;gap:6px"><input type="text" id="augNew'+kind+'" placeholder="اكتب نص '+lbl+' جديد" style="flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit"><button class="save" data-augadd="'+kind+'" style="width:auto;margin:0;padding:10px 14px">+ إضافة</button></div>';
 }
-const AU_RES={pass:'نجح',fail:'فشل'};
+const AU_RES={pass:'✓',fail:'✗'};
 let auDev='M60', auTab='daily', auView='cal', auYear=new Date().getFullYear(), auMonth=new Date().getMonth(), auDay=null, auWeekOff=0;
 let AUD={}, AUW={}, auDraft=null, auWDraft=null;
 function auDKey(d){return 'ad_'+auDev+'_'+auYear+'-'+String(auMonth+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
@@ -2381,7 +2394,7 @@ function auDayHtml(){
   let h='<button class="back" data-aubackday="1">→ رجوع للتقويم</button><div class="weekbar"><span>'+full+' – '+auDev+'</span></div>';
   h+='<div class="auwrap"><table class="autbl aurow"><tr><th>الخطوة</th><th>المهمة</th><th>الحالة</th></tr>';
   auL().D.forEach(([k,t])=>{
-    h+='<tr><td><b>'+k+'</b>'+augDelBtn('D',k)+'</td><td style="text-align:right;font-size:11px">'+t+'</td><td><select data-audc="'+k+'"><option value="">—</option><option value="pass"'+(auDraft.checks[k]==='pass'?' selected':'')+'>نجح</option><option value="fail"'+(auDraft.checks[k]==='fail'?' selected':'')+'>فشل</option></select></td></tr>';
+    h+='<tr><td><b>'+k+'</b>'+augDelBtn('D',k)+'</td><td style="text-align:right;font-size:11px">'+t+'</td><td><select data-audc="'+k+'"><option value="">—</option><option value="pass"'+(auDraft.checks[k]==='pass'?' selected':'')+'>✓</option><option value="fail"'+(auDraft.checks[k]==='fail'?' selected':'')+'>✗</option></select></td></tr>';
   });
   h+='</table></div>'+augAddHtml('D');
   h+='<label class="fl">الأحرف الأولى للمستخدم اليومي<input type="text" id="auInits" value="'+esc(auDraft.inits||'')+'"></label>';
@@ -2411,7 +2424,7 @@ function auWeekHtml(){
   auL().W.forEach(([k,t])=>{
     const c=auWDraft.checks[k]||{};
     h+='<tr><td><b>'+k+'</b>'+augDelBtn('W',k)+'</td><td style="text-align:right;font-size:11px">'+t+'</td>'
-      +'<td><select data-auwc="'+k+'" data-f="st"><option value="">—</option><option value="pass"'+(c.st==='pass'?' selected':'')+'>نجح</option><option value="fail"'+(c.st==='fail'?' selected':'')+'>فشل</option></select></td>'
+      +'<td><select data-auwc="'+k+'" data-f="st"><option value="">—</option><option value="pass"'+(c.st==='pass'?' selected':'')+'>✓</option><option value="fail"'+(c.st==='fail'?' selected':'')+'>✗</option></select></td>'
       +'<td><input type="text" data-auwc="'+k+'" data-f="ini" value="'+esc(c.ini||'')+'"></td>'
       +'<td><input type="text" data-auwc="'+k+'" data-f="note" value="'+esc(c.note||'')+'"></td></tr>';
   });
@@ -2639,12 +2652,12 @@ function auMonthPrintHtml(mode){
       t+='<tr><td style="text-align:right;white-space:nowrap">'+k+'</td>';
       for(let d=1;d<=days;d++){
         const rec=AUD[auDKey(d)]; const v=rec&&rec.checks?rec.checks[k]:'';
-        t+='<td>'+(v==='pass'?'ن':v==='fail'?'ف':'')+'</td>';
+        t+='<td>'+(v==='pass'?'✓':v==='fail'?'✗':'')+'</td>';
       }
       t+='</tr>';
     });
     t+='</table>';
-    const legend='<div class="pline">ن = نجح &nbsp;&nbsp; ف = فشل</div>';
+    const legend='<div class="pline">✓ = نجح &nbsp;&nbsp; ✗ = فشل</div>';
     const steps='<div class="pline"><b>الخطوات:</b> '+auL().D.map(([k,txt])=>k+': '+txt).join(' | ')+'</div>';
     return head+'<h2>التدقيق اليومي – جهاز '+esc(auDev)+' – '+esc(mName)+'</h2>'+legend+t+'<div class="pline" style="margin-top:8px">توقيع مدير إدارة الصيانة: ______________________</div>';
   }
@@ -2659,13 +2672,13 @@ function auMonthPrintHtml(mode){
     weeks.forEach(w=>{
       const rec=AUW['aw_'+auDev+'_'+w.toISOString().slice(0,10)];
       const c=rec&&rec.checks?(rec.checks[k]||{}):{};
-      t+='<td>'+(c.st==='pass'?'ن':c.st==='fail'?'ف':'')+(c.ini?' ('+esc(c.ini)+')':'')+'</td>';
+      t+='<td>'+(c.st==='pass'?'✓':c.st==='fail'?'✗':'')+(c.ini?' ('+esc(c.ini)+')':'')+'</td>';
     });
     t+='</tr>';
   });
   t+='</table>';
   const steps='<div class="pline"><b>الخطوات:</b> '+auL().W.map(([k,txt])=>k+': '+txt).join(' | ')+'</div>';
-  return head+'<h2>التدقيق الأسبوعي – جهاز '+esc(auDev)+' – '+esc(mName)+'</h2><div class="pline">ن = نجح &nbsp;&nbsp; ف = فشل &nbsp;&nbsp; (الأحرف الأولى بين القوسين)</div>'+t+steps+'<div class="pline" style="margin-top:8px">توقيع مدير إدارة الصيانة: ______________________</div>';
+  return head+'<h2>التدقيق الأسبوعي – جهاز '+esc(auDev)+' – '+esc(mName)+'</h2><div class="pline">✓ = نجح &nbsp;&nbsp; ✗ = فشل &nbsp;&nbsp; (الأحرف الأولى بين القوسين)</div>'+t+steps+'<div class="pline" style="margin-top:8px">توقيع مدير إدارة الصيانة: ______________________</div>';
 }
 document.getElementById('auBody').addEventListener('click',e=>{
   const pm=e.target.closest('[data-prmonth]'); if(pm){ auPrintMode=pm.dataset.prmonth; printNow(); }
@@ -2888,6 +2901,15 @@ async function logOpen(){
   const {data}=await sb.auth.getSession();
   if(data&&data.session) logOpen();
 })();
+
+document.addEventListener('DOMContentLoaded',function(){
+  document.getElementById('topBack').addEventListener('click',function(){
+    const scr=document.querySelector('.screen.on');
+    const inner=scr?Array.from(scr.querySelectorAll('.back')).filter(b=>b.offsetParent!==null && !b.hasAttribute('data-home')):[];
+    if(inner.length){ inner[0].click(); return; }
+    history.back();
+  });
+});
 </script>
 <div id="pwModal">
   <div class="box">
