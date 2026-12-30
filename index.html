@@ -595,7 +595,7 @@ const sb=supabase.createClient(SB_URL,SB_KEY);
 const KV={
   async list(col){const {data,error}=await sb.from('kv').select('id,data').eq('collection',col); if(error) throw error; return data||[];},
   async get(col,id){const {data,error}=await sb.from('kv').select('data').eq('collection',col).eq('id',id).maybeSingle(); if(error) throw error; return data?data.data:null;},
-  async set(col,id,obj){const {error}=await sb.from('kv').upsert({collection:col,id:id,data:obj,updated_at:new Date().toISOString()}); if(error) throw error;},
+  async set(col,id,obj){const {error}=await sb.from('kv').upsert({collection:col,id:id,data:obj,updated_at:new Date().toISOString()},{returning:'minimal'}); if(error) throw error;},
   async del(col,id){const {error}=await sb.from('kv').delete().eq('collection',col).eq('id',id); if(error) throw error;}
 };
 const db={
