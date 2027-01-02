@@ -3068,24 +3068,27 @@ function monthRange(){
   const mm=String(m+1).padStart(2,'0'); const last=new Date(y,m+1,0).getDate();
   return {from:y+'-'+mm+'-01', to:y+'-'+mm+'-'+String(last).padStart(2,'0'), y:y, m:m};
 }
-let DASH_RATES=[];
-let DASH={}, DASH_Y=new Date().getFullYear(), DASH_M=new Date().getMonth(), DASH_D='';
+let DASH_RATES=[], DASH_M2=new Date().getMonth(), DASH_M1=0;
+let DASH={}, DASH_Y=new Date().getFullYear(), DASH_D='';
 const DASH_READ_TYPE={M60:'mobile',P60:'portable',G60:'g60'};
 async function loadDash(){
   const body=document.getElementById('dashBody');
   body.innerHTML='<div class="placeholder">جاري تحميل الملخص...</div>';
   try{
     const now=new Date(), today=ymd(now);
-    const y=DASH_Y, mo=String(DASH_M+1).padStart(2,'0'), last=new Date(y,DASH_M+1,0).getDate();
-    const mFrom=y+'-'+mo+'-01', mTo=y+'-'+mo+'-'+String(last).padStart(2,'0');
+    const y=DASH_Y;
+    const m1=Math.min(DASH_M1,DASH_M2), m2=Math.max(DASH_M1,DASH_M2);
+    const mFrom=y+'-'+String(m1+1).padStart(2,'0')+'-01';
+    const lastDay=new Date(y,m2+1,0).getDate();
+    const mTo=y+'-'+String(m2+1).padStart(2,'0')+'-'+String(lastDay).padStart(2,'0');
     const [faults,seiz,rds,audit]=await Promise.all([
-      kvRange('faults', y+'-01-01', y+'-12-31'),
+      kvRange('faults', mFrom, mTo),
       kvRange('seizures', mFrom, mTo),
       kvRange('readings', mFrom, mTo),
       kvRange('audit', today, today)
     ]);
     const dv=DASH_D;
-    const rateRows=await kvRange('rates', y+'-01-01', y+'-12-31');
+    const rateRows=await kvRange('rates', mFrom, mTo);
     const rateList=rateRows.filter(r=>!dv||r.dev===dv).sort((a,c)=>String(a.date).localeCompare(String(c.date))||String(a.dev).localeCompare(String(c.dev)))
       .map(r=>{ const v=r.values||{}; const t=totals(v); const sm=summary(v); return {date:r.date,dev:r.dev,t20:t.tot20,t40:t.tot40,containers:sm.containers,trucks:sm.trucks,certs:sm.certs,count:sm.count}; });
     DASH_RATES=rateList;
@@ -3109,16 +3112,19 @@ async function loadDash(){
     }
     const yrs=[]; for(let k=now.getFullYear()-3;k<=now.getFullYear()+1;k++) yrs.push(k);
     const months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-    const picker='<div style="display:flex;gap:8px;margin-bottom:10px"><select id="dashY" style="flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit">'+yrs.map(k=>'<option value="'+k+'"'+(k===y?' selected':'')+'>'+k+'</option>').join('')+'</select><select id="dashM" style="flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit">'+months.map((n,i)=>'<option value="'+i+'"'+(i===DASH_M?' selected':'')+'>'+n+'</option>').join('')+'</select></div>';
+    const monthOpts=(sel)=>months.map((n,i)=>'<option value="'+i+'"'+(i===sel?' selected':'')+'>'+n+'</option>').join('');
+    const picker='<div style="display:flex;gap:8px;margin-bottom:8px"><select id="dashY" style="flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit">'+yrs.map(k=>'<option value="'+k+'"'+(k===y?' selected':'')+'>'+k+'</option>').join('')+'</select></div>'
+      +'<div style="display:flex;gap:8px;margin-bottom:8px"><div style="flex:1"><small style="color:var(--muted)">من شهر</small><select id="dashM1" style="width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit">'+monthOpts(DASH_M1)+'</select></div><div style="flex:1"><small style="color:var(--muted)">إلى شهر</small><select id="dashM2" style="width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit">'+monthOpts(DASH_M2)+'</select></div></div>'
+      +'<button class="rdact" data-dall="1" style="width:100%;margin-bottom:10px;padding:10px">السنة كلها</button>';
     const devSel='<select id="dashD" style="width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;margin-bottom:10px"><option value="">كل الأجهزة</option>'+['M60','P60','G60'].map(d=>'<option value="'+d+'"'+(DASH_D===d?' selected':'')+'>'+d+'</option>').join('')+'</select>';
     body.innerHTML=picker+devSel+
       '<div class="dcard"><b>'+y+'</b><span>السنة المختارة</span></div>'+
-      '<div class="dcard"><b>'+DASH_RATES.reduce((a,r)=>a+r.count,0)+'</b><span>إجمالي المعدلات (سنة '+y+')</span></div>'+
-      '<div class="dcard"><b>'+DASH_RATES.reduce((a,r)=>a+r.containers,0)+' حاوية &nbsp;|&nbsp; '+DASH_RATES.reduce((a,r)=>a+r.trucks,0)+' شاحنة &nbsp;|&nbsp; '+DASH_RATES.reduce((a,r)=>a+r.certs,0)+' شهادة</b><span>تفاصيل المعدلات (سنة '+y+')</span></div>'+
-      '<div class="dcard"><b>'+openF.length+'</b><span>أعطال مفتوحة (سنة '+y+')</span></div>'+
-      '<div class="dcard"><b>'+openS.length+'</b><span>اشتباهات قيد المتابعة ('+new Date(y,DASH_M,1).toLocaleDateString('ar-EG',{month:'long'})+')</span></div>'+
-      '<div class="dcard"><b>'+sF.length+'</b><span>إجمالي الاشتباهات (الشهر المختار)</span></div>'+
-      '<div class="dcard"><b>'+rF.length+'</b><span>قراءات مسجلة (الشهر المختار)</span></div>'+
+      '<div class="dcard"><b>'+DASH_RATES.reduce((a,r)=>a+r.count,0)+'</b><span>إجمالي المعدلات ('+dashPeriodLabel()+')</span></div>'+
+      '<div class="dcard"><b>'+DASH_RATES.reduce((a,r)=>a+r.containers,0)+' حاوية &nbsp;|&nbsp; '+DASH_RATES.reduce((a,r)=>a+r.trucks,0)+' شاحنة &nbsp;|&nbsp; '+DASH_RATES.reduce((a,r)=>a+r.certs,0)+' شهادة</b><span>تفاصيل المعدلات ('+dashPeriodLabel()+')</span></div>'+
+      '<div class="dcard"><b>'+openF.length+'</b><span>أعطال مفتوحة ('+dashPeriodLabel()+')</span></div>'+
+      '<div class="dcard"><b>'+openS.length+'</b><span>اشتباهات قيد المتابعة ('+dashPeriodLabel()+')</span></div>'+
+      '<div class="dcard"><b>'+sF.length+'</b><span>إجمالي الاشتباهات ('+dashPeriodLabel()+')</span></div>'+
+      '<div class="dcard"><b>'+rF.length+'</b><span>قراءات مسجلة ('+dashPeriodLabel()+')</span></div>'+
       '<div class="dcard"><b>'+(noAudit.length?noAudit.join(' - '):'كله تمام')+'</b><span>تدقيق اليوم لسه ما اتسجلش للأجهزة دي</span></div>'+
       '<div class="dcard"><b style="font-size:15px">'+emptyByDev.join(' | ')+'</b><span>أيام الأسبوع الفاضية في الورديات (لكل جهاز)</span></div>'+
       '<h3 class="devh">تصدير للإكسيل</h3>'+
@@ -3132,10 +3138,12 @@ async function loadDash(){
 }
 document.getElementById('dashBody').addEventListener('change',e=>{
   if(e.target.id==='dashY'){ DASH_Y=Number(e.target.value); loadDash(); }
-  if(e.target.id==='dashM'){ DASH_M=Number(e.target.value); loadDash(); }
+  if(e.target.id==='dashM1'){ DASH_M1=Number(e.target.value); loadDash(); }
+  if(e.target.id==='dashM2'){ DASH_M2=Number(e.target.value); loadDash(); }
   if(e.target.id==='dashD'){ DASH_D=e.target.value; loadDash(); }
 });
 document.getElementById('dashBody').addEventListener('click',e=>{
+  if(e.target.closest('[data-dall]')){ DASH_M1=0; DASH_M2=11; loadDash(); return; }
   const pb=e.target.closest('[data-dpdf]');
   if(pb){
     const k=pb.dataset.dpdf;
@@ -3171,7 +3179,7 @@ document.querySelectorAll('[data-go="dash"]').forEach(el=>el.addEventListener('c
 
 function dashTableHtml(title, headers, rows){
   const dev=DASH_D?('جهاز '+DASH_D):'كل الأجهزة';
-  const mname=new Date(DASH_Y,DASH_M,1).toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
+  const mname=dashPeriodLabel();
   return '<div class="ptext">وزارة المالية<br>مصلحة الجمارك<br>قطاع الالتزام التجارى<br>الإدارة المركزية لتكنولوجيا الالتزام<br>الإدارة العامة لمتابعة التشغيل</div>'
     +'<h2>'+esc(title)+'</h2><div class="pline"><b>'+esc(dev)+'</b> &nbsp; <b>الفترة:</b> '+esc(mname)+'</div>'
     +'<table><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr>'
@@ -3184,6 +3192,14 @@ function ratesRowsForExport(){
   const sum=i=>DASH_RATES.reduce((a,r)=>a+(Number([r.t20,r.t40,r.containers,r.trucks,r.certs,r.count][i])||0),0);
   rows.push(['الإجمالي','',sum(0),sum(1),sum(2),sum(3),sum(4),sum(5)]);
   return rows;
+}
+
+function dashPeriodLabel(){
+  const m1=Math.min(DASH_M1,DASH_M2), m2=Math.max(DASH_M1,DASH_M2);
+  const n=i=>new Date(DASH_Y,i,1).toLocaleDateString('ar-EG',{month:'long'});
+  if(m1===0&&m2===11) return 'سنة '+DASH_Y+' كاملة';
+  if(m1===m2) return n(m1)+' '+DASH_Y;
+  return 'من '+n(m1)+' إلى '+n(m2)+' '+DASH_Y;
 }
 </script>
 <div id="pwModal">
