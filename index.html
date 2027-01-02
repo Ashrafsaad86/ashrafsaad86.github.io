@@ -3052,7 +3052,8 @@ function monthRange(){
   const mm=String(m+1).padStart(2,'0'); const last=new Date(y,m+1,0).getDate();
   return {from:y+'-'+mm+'-01', to:y+'-'+mm+'-'+String(last).padStart(2,'0'), y:y, m:m};
 }
-let DASH={}, DASH_Y=new Date().getFullYear(), DASH_M=new Date().getMonth();
+let DASH={}, DASH_Y=new Date().getFullYear(), DASH_M=new Date().getMonth(), DASH_D='';
+const DASH_READ_TYPE={M60:'mobile',P60:'portable',G60:'g60'};
 async function loadDash(){
   const body=document.getElementById('dashBody');
   body.innerHTML='<div class="placeholder">جاري تحميل الملخص...</div>';
@@ -3066,9 +3067,13 @@ async function loadDash(){
       kvRange('readings', mFrom, mTo),
       kvRange('audit', today, today)
     ]);
-    DASH={faults,seiz,rds};
-    const openF=faults.filter(f=>f.status!=='fixed');
-    const openS=seiz.filter(x=>x.status==='قيد المتابعة');
+    const dv=DASH_D;
+    const fF=faults.filter(f=>!dv||(f.device||'M60')===dv);
+    const sF=seiz.filter(x=>!dv||(x.device||'M60')===dv);
+    const rF=rds.filter(r=>!dv||r.type===DASH_READ_TYPE[dv]);
+    DASH={faults:fF,seiz:sF,rds:rF};
+    const openF=fF.filter(f=>f.status!=='fixed');
+    const openS=sF.filter(x=>x.status==='قيد المتابعة');
     const doneAudit=audit.filter(a=>a.type==='d').map(a=>a.dev);
     const noAudit=['M60','P60','G60'].filter(d=>!doneAudit.includes(d));
     const db=await window.claude.use('db');
@@ -3084,18 +3089,19 @@ async function loadDash(){
     const yrs=[]; for(let k=now.getFullYear()-3;k<=now.getFullYear()+1;k++) yrs.push(k);
     const months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
     const picker='<div style="display:flex;gap:8px;margin-bottom:10px"><select id="dashY" style="flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit">'+yrs.map(k=>'<option value="'+k+'"'+(k===y?' selected':'')+'>'+k+'</option>').join('')+'</select><select id="dashM" style="flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit">'+months.map((n,i)=>'<option value="'+i+'"'+(i===DASH_M?' selected':'')+'>'+n+'</option>').join('')+'</select></div>';
-    body.innerHTML=picker+
+    const devSel='<select id="dashD" style="width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;margin-bottom:10px"><option value="">كل الأجهزة</option>'+['M60','P60','G60'].map(d=>'<option value="'+d+'"'+(DASH_D===d?' selected':'')+'>'+d+'</option>').join('')+'</select>';
+    body.innerHTML=picker+devSel+
       '<div class="dcard"><b>'+y+'</b><span>السنة المختارة</span></div>'+
       '<div class="dcard"><b>'+openF.length+'</b><span>أعطال مفتوحة (سنة '+y+')</span></div>'+
       '<div class="dcard"><b>'+openS.length+'</b><span>اشتباهات قيد المتابعة ('+new Date(y,DASH_M,1).toLocaleDateString('ar-EG',{month:'long'})+')</span></div>'+
-      '<div class="dcard"><b>'+seiz.length+'</b><span>إجمالي الاشتباهات (الشهر المختار)</span></div>'+
-      '<div class="dcard"><b>'+rds.length+'</b><span>قراءات مسجلة (الشهر المختار)</span></div>'+
+      '<div class="dcard"><b>'+sF.length+'</b><span>إجمالي الاشتباهات (الشهر المختار)</span></div>'+
+      '<div class="dcard"><b>'+rF.length+'</b><span>قراءات مسجلة (الشهر المختار)</span></div>'+
       '<div class="dcard"><b>'+(noAudit.length?noAudit.join(' - '):'كله تمام')+'</b><span>تدقيق اليوم لسه ما اتسجلش للأجهزة دي</span></div>'+
       '<div class="dcard"><b style="font-size:15px">'+emptyByDev.join(' | ')+'</b><span>أيام الأسبوع الفاضية في الورديات (لكل جهاز)</span></div>'+
       '<h3 class="devh">تصدير للإكسيل</h3>'+
-      '<button class="save dcsv" data-dcsv="faults">تصدير الأعطال (السنة)</button>'+
-      '<button class="save dcsv" data-dcsv="seiz">تصدير الاشتباهات (الشهر)</button>'+
-      '<button class="save dcsv" data-dcsv="rds">تصدير القراءات (الشهر)</button>';
+      '<div style="display:flex;gap:8px;margin-bottom:8px"><button class="save dcsv" data-dcsv="faults" style="margin:0">الأعطال Excel</button><button class="save dcsv" data-dpdf="faults" style="margin:0">الأعطال PDF</button></div>'+
+      '<div style="display:flex;gap:8px;margin-bottom:8px"><button class="save dcsv" data-dcsv="seiz" style="margin:0">الاشتباهات Excel</button><button class="save dcsv" data-dpdf="seiz" style="margin:0">الاشتباهات PDF</button></div>'+
+      '<div style="display:flex;gap:8px;margin-bottom:8px"><button class="save dcsv" data-dcsv="rds" style="margin:0">القراءات Excel</button><button class="save dcsv" data-dpdf="rds" style="margin:0">القراءات PDF</button></div>';
   }catch(e){
     body.innerHTML='<div class="placeholder">تعذر تحميل الملخص: '+esc(e&&e.message?e.message:'خطأ')+'</div>';
   }
@@ -3103,8 +3109,20 @@ async function loadDash(){
 document.getElementById('dashBody').addEventListener('change',e=>{
   if(e.target.id==='dashY'){ DASH_Y=Number(e.target.value); loadDash(); }
   if(e.target.id==='dashM'){ DASH_M=Number(e.target.value); loadDash(); }
+  if(e.target.id==='dashD'){ DASH_D=e.target.value; loadDash(); }
 });
 document.getElementById('dashBody').addEventListener('click',e=>{
+  const pb=e.target.closest('[data-dpdf]');
+  if(pb){
+    const k=pb.dataset.dpdf;
+    if(k==='faults') makePdf('printing-stat', dashTableHtml('الأعطال',['التاريخ','الجهاز','الشخص','الوصف','الحالة','تاريخ الإصلاح','اتصلح بواسطة','ملاحظات الإصلاح'],
+      DASH.faults.slice().sort((a,c)=>a.date.localeCompare(c.date)).map(f=>[dfmt(f.date),f.device||'M60',f.empName,f.text,f.status==='fixed'?'تم الإصلاح':'مفتوح',f.fixDate?dfmt(f.fixDate):'',f.fixBy||'',f.fixNote||''])));
+    if(k==='seiz') makePdf('printing-stat', dashTableHtml('الاشتباهات والضبطيات',['التاريخ','الوقت','الجهاز','البيان الجمركي','الاتجاه','الحاويات','الشخص','الصنف','عنصر الاشتباه','النوع','المتابعة','النتيجة'],
+      DASH.seiz.slice().sort((a,c)=>a.date.localeCompare(c.date)).map(x=>[dfmt(x.date),x.time,x.device||'M60',(x.decls||[]).join(' '),x.dir||'',(x.containers||[]).join(' '),x.empName,x.item,x.element,x.kind,x.status,x.result||''])));
+    if(k==='rds') makePdf('printing-stat', dashTableHtml('القراءات',['التاريخ','العداد','القيمة','ملاحظات'],
+      DASH.rds.slice().sort((a,c)=>a.date.localeCompare(c.date)).map(r=>[dfmt(r.date),(READINGS.find(x=>x[0]===r.type)||['',r.type])[1],r.value,r.note||''])));
+    return;
+  }
   const b=e.target.closest('[data-dcsv]'); if(!b) return;
   const k=b.dataset.dcsv;
   const stamp=ymd(new Date());
@@ -3122,6 +3140,16 @@ document.getElementById('dashBody').addEventListener('click',e=>{
   }
 });
 document.querySelectorAll('[data-go="dash"]').forEach(el=>el.addEventListener('click',()=>{ loadDash(); }));
+
+function dashTableHtml(title, headers, rows){
+  const dev=DASH_D?('جهاز '+DASH_D):'كل الأجهزة';
+  const mname=new Date(DASH_Y,DASH_M,1).toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
+  return '<div class="ptext">وزارة المالية<br>مصلحة الجمارك<br>قطاع الالتزام التجارى<br>الإدارة المركزية لتكنولوجيا الالتزام<br>الإدارة العامة لمتابعة التشغيل</div>'
+    +'<h2>'+esc(title)+'</h2><div class="pline"><b>'+esc(dev)+'</b> &nbsp; <b>الفترة:</b> '+esc(mname)+'</div>'
+    +'<table><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr>'
+    +(rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+headers.length+'">مفيش بيانات</td></tr>')
+    +'</table>';
+}
 </script>
 <div id="pwModal">
   <div class="box">
