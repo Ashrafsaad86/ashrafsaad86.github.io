@@ -2610,7 +2610,7 @@ function actRender(){
     const hay=(who+' '+x.action+' '+(ACT_COLS[x.col]||x.col)+' '+(x.summary||'')+' '+(x.ref||'')).toLowerCase();
     return !q||hay.includes(q);
   });
-  let h='<input class="actsearch" id="actQ" type="text" placeholder="ابحث باسم الزميل أو نوع الإجراء أو الاسم" value="'+esc(q)+'">';
+  let h='<button class="save" id="bkBtn" style="margin-bottom:10px">تحميل نسخة احتياطية كاملة</button><input class="actsearch" id="actQ" type="text" placeholder="ابحث باسم الزميل أو نوع الإجراء أو الاسم" value="'+esc(q)+'">';
   h+=list.length?list.map(x=>{
     const when=new Date(x.at).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'});
     return '<div class="actrow"><b>'+esc(actNames[x.uid]||'زميل')+'</b> – '+esc(x.action)+' في '+esc(ACT_COLS[x.col]||x.col)+(x.summary?': '+esc(x.summary):'')+'<br><small>'+esc(when)+'</small></div>';
@@ -2987,6 +2987,32 @@ document.addEventListener('DOMContentLoaded',function(){
     if(el) el.textContent='مسجل دخول: '+(me?me.name:'حساب غير معروف');
   }catch(e){}
 })();
+
+async function makeBackup(){
+  const box=document.getElementById('actBody');
+  const note=document.createElement('div');
+  note.className='hint'; note.textContent='جاري تجهيز النسخة...';
+  box.prepend(note);
+  try{
+    const {data:rows,error:e1}=await sb.from('kv').select('collection,id,data');
+    if(e1) throw e1;
+    const {data:mem,error:e2}=await sb.from('members').select('uid,phone,name,role,active,created_at');
+    if(e2) throw e2;
+    const payload={exported_at:new Date().toISOString(),kv:rows||[],members:mem||[]};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    const d=new Date(); const stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    a.href=url; a.download='نسخة-احتياطية-'+stamp+'.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+    note.textContent='تم تحميل النسخة. الملف ده فيه بيانات حساسة، احفظه في مكان آمن.';
+  }catch(e){
+    note.textContent='تعذر تجهيز النسخة: '+(e&&e.message?e.message:'خطأ');
+  }
+  setTimeout(()=>note.remove(),8000);
+}
+document.addEventListener('click',e=>{ if(e.target.closest('#bkBtn')) makeBackup(); });
 </script>
 <div id="pwModal">
   <div class="box">
