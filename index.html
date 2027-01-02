@@ -366,9 +366,14 @@ body.viewer #home .tile[data-go="dash"]{display:none!important}
 .dcard b{font-size:22px;color:var(--brown)}
 .dcard span{font-size:13px;color:var(--muted);display:block}
 .dcsv{width:100%;margin-bottom:8px}
+#loadBar{position:fixed;top:0;left:0;right:0;height:3px;z-index:9998;background:linear-gradient(90deg,#F5B800,#B03A2E,#5C3A1E);transform:scaleX(0);transform-origin:right;transition:transform .25s;display:none}
+#loadBar.on{display:block;animation:lb 1.2s ease-in-out infinite}
+@keyframes lb{0%{transform:scaleX(.15)}50%{transform:scaleX(.9)}100%{transform:scaleX(.15)}}
+#shSearch{width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;margin-bottom:8px}
 </style>
 </head>
 <body>
+<div id="loadBar"></div>
 <div id="loginBox" style="position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#5C3A1E,#B03A2E);direction:rtl">
   <div style="background:#fff;border-radius:20px;padding:22px;width:min(92vw,360px);box-shadow:0 10px 30px rgba(0,0,0,.25)">
     <h2 style="color:#5C3A1E;margin-bottom:6px">تسجيل الدخول</h2>
@@ -479,6 +484,7 @@ body.viewer #home .tile[data-go="dash"]{display:none!important}
     <div id="shTop"></div>
     <div class="weekbar"><button class="wk" id="nextW">›</button><span id="weekLabel"></span><button class="wk" id="prevW">‹</button></div>
     <div id="dayTabs" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px"></div><div class="stabs"><button class="stab on" data-s="day">نهار</button><button class="stab" data-s="first">أول</button><button class="stab" data-s="last">آخر</button></div>
+    <input id="shSearch" type="text" placeholder="ابحث باسم الموظف عشان تضيفه للوردية">
     <select id="addSel"></select>
     <div id="shiftList"></div>
   </section>
@@ -606,6 +612,14 @@ body.viewer #home .tile[data-go="dash"]{display:none!important}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
+(function(){
+  let pending=0; const bar=document.getElementById('loadBar');
+  const f=window.fetch;
+  window.fetch=function(){
+    pending++; if(bar) bar.classList.add('on');
+    return f.apply(this,arguments).finally(()=>{ pending--; if(pending<=0){ pending=0; if(bar) bar.classList.remove('on'); } });
+  };
+})();
 const SB_URL='https://doklnwnqgbkozxtteodd.supabase.co', SB_KEY='sb_publishable_mAnSS9kH1TyM5MWuXLW3_Q_zwbsXiDh';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const KV={
@@ -759,7 +773,8 @@ function renderShiftsNow(){
   document.getElementById('shiftList').innerHTML=ids.length?ids.map(id=>{const e=EMP.find(x=>x.id===id);const lv=onLeave(id,curDay,curShift)?'<small style="color:#B03A2E;font-weight:bold">في راحة/إجازة</small>':'';return '<div class="row"><button class="who" data-emp="'+id+'"><b>'+esc(e.name)+'</b><small>'+esc(e.job)+'</small>'+lv+'</button><button class="rm" data-rm="'+id+'" aria-label="حذف">حذف</button></div>';}).join(''):'<div class="placeholder">مفيش موظفين في الوردية دي لسه</div>';
   const day=w.sh&&w.sh[curDay];
   const used=new Set(SH_DAYS.length?(day?[...(day.day||[]),...(day.first||[]),...(day.last||[])]:[...(w.day||[]),...(w.first||[]),...(w.last||[])]):[]);
-  document.getElementById('addSel').innerHTML='<option value="">+ إضافة موظف للوردية</option>'+EMP.filter(e=>!used.has(e.id)&&!onLeave(e.id,curDay,curShift)).map(e=>'<option value="'+e.id+'">'+esc(e.name)+'</option>').join('');
+  const q=(document.getElementById('shSearch')||{value:''}).value.trim();
+  document.getElementById('addSel').innerHTML='<option value="">+ إضافة موظف للوردية</option>'+EMP.filter(e=>!used.has(e.id)&&!onLeave(e.id,curDay,curShift)&&(!q||e.name.includes(q))).map(e=>'<option value="'+e.id+'">'+esc(e.name)+'</option>').join('');
 }
 document.querySelectorAll('[data-go="shifts"]').forEach(el=>el.addEventListener('click',()=>{renderWeek();renderShifts();loadData().catch(()=>{document.getElementById('shiftList').innerHTML='<div class="placeholder">تعذر تحميل البيانات من قاعدة البيانات</div>';});}));
 document.getElementById('prevW').addEventListener('click',()=>{weekOffset--;renderWeek();renderShifts();});
@@ -774,6 +789,7 @@ async function modifyWeek(fn){
   if(db) await db.doc('shifts/'+k).set(cur);
   renderShifts();
 }
+document.getElementById('shSearch').addEventListener('input',()=>{ renderShiftsNow(); });
 document.getElementById('addSel').addEventListener('change',e=>{
   if(!e.target.value)return; const id=Number(e.target.value);
   if(onLeave(id,curDay,curShift)){ alert('الموظف ده في راحة/إجازة في الوردية دي'); return; }
