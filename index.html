@@ -1609,7 +1609,7 @@ function flRender(){
     h+='<div class="flrow" style="border-right:6px solid '+(fixed?'#2E8B57':'#C0392B')+'"><b>'+esc(x.empName)+'</b><br><span>'+esc(x.text)+'</span>';
     if(fixed) h+='<br><small style="color:#2E8B57;font-weight:bold">تم الإصلاح في '+dfmt(x.fixDate)+' بواسطة '+esc(x.fixBy||'—')+(x.fixNote?' – '+esc(x.fixNote):'')+'</small>';
     if(!fixed && flFixId===x.id){
-      h+='<div style="margin-top:8px"><label class="fl">تاريخ الإصلاح<input type="date" id="ffDate" value="'+ymd(new Date())+'"></label>'
+      h+='<div style="margin-top:8px"><label class="fl">تاريخ الإصلاح<input type="date" id="ffDate" value="'+flDayKey(flDay)+'"></label>'
         +'<label class="fl">اتصلح بواسطة<select id="ffBy"><option value="">اختار الاسم</option>'+EMP.map(e=>'<option value="'+esc(e.name)+'">'+esc(e.name)+'</option>').join('')+'</select></label>'
         +'<label class="fl">ملاحظات الإصلاح<input type="text" id="ffNote"></label>'
         +'<button class="save" id="ffSave">حفظ الإصلاح</button><button class="rdact" id="ffCancel" style="width:100%;margin-top:6px;padding:10px">إلغاء</button></div>';
